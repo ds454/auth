@@ -2,7 +2,6 @@ package userservice
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	genuser "github.com/ds454/auth/src/generated/ds454/locomotive/user/v0"
@@ -38,7 +37,7 @@ func UsernamePasswordAreValid(ctx context.Context, username string, password str
 	}
 	if result.GetProblem() != nil {
 		log.Debug("Failed user authentication request")
-		return "", "", false, fmt.Errorf("%s", result.GetProblem().GetMessage())
+		return "", "", false, nil
 	}
 
 	return result.GetIds().Uuid, result.GetIds().Steamid, true, nil

@@ -29,6 +29,9 @@ type AuthServer struct {
 	Redis *redis.Client
 }
 
+var logoutEverywhereProblemMessage string = "Unable to logout everywhere. Try again later."
+var logoutSomewhereProblemMessage string = "Unable to logout here. Try again later."
+
 func (s *AuthServer) LogoutEverywhere(ctx context.Context, req *genauth.LogoutEverywhereRequest) (*genauth.LogoutEverywhereResponse, error) {
 	log.Debug("Received LogoutEverywhere request")
 	uuid, err := uuidFromContext(ctx)
@@ -60,6 +63,7 @@ func (s *AuthServer) LogoutEverywhere(ctx context.Context, req *genauth.LogoutEv
 		return &genauth.LogoutEverywhereResponse{
 			Problem: &genproblem.Problem{
 				Problem: genproblem.ProblemType_ServerError,
+				Message: &logoutEverywhereProblemMessage,
 			},
 		}, nil
 	}
@@ -224,6 +228,8 @@ func (s *AuthServer) GetActiveSessions(ctx context.Context, req *genauth.GetActi
 	}, nil
 }
 
+var badCredsMessage string = "Incorrect username or password."
+
 func (s *AuthServer) Login(ctx context.Context, req *genauth.LoginRequest) (*genauth.LoginResponse, error) {
 	log.Debug("Received Login request")
 	username := req.GetUsername()
@@ -231,22 +237,22 @@ func (s *AuthServer) Login(ctx context.Context, req *genauth.LoginRequest) (*gen
 
 	uuid, steamid, isValid, err := userservice.UsernamePasswordAreValid(ctx, username, password)
 
-	if err != nil {
-		return &genauth.LoginResponse{
-			Response: &genauth.LoginResponse_Problem{
-				Problem: &genproblem.Problem{
-					Problem: genproblem.ProblemType_ServerError,
-				},
-			},
-		}, nil
-	}
-
 	if !isValid {
 		// Invalid username or password
 		return &genauth.LoginResponse{
 			Response: &genauth.LoginResponse_Problem{
 				Problem: &genproblem.Problem{
 					Problem: genproblem.ProblemType_InvalidUsernamePassword,
+					Message: &badCredsMessage,
+				},
+			},
+		}, nil
+	}
+	if err != nil {
+		return &genauth.LoginResponse{
+			Response: &genauth.LoginResponse_Problem{
+				Problem: &genproblem.Problem{
+					Problem: genproblem.ProblemType_ServerError,
 				},
 			},
 		}, nil
@@ -336,6 +342,8 @@ func (s *AuthServer) CheckIfSessionIsValid(ctx context.Context, req *genauth.Che
 	}, nil
 }
 
+var getAllUsersSessionTokensProblemMessage string = "Unable to get your sessions. Try again later."
+
 func getAllUsersSessionTokens(ctx context.Context, s *AuthServer, uuid string) ([]string, *genproblem.Problem) {
 	refs, err := s.Redis.SMembers(ctx, userSessionsPrefix+uuid).Result()
 	if err != nil {
@@ -343,6 +351,7 @@ func getAllUsersSessionTokens(ctx context.Context, s *AuthServer, uuid string) (
 		log.Error("%v", err)
 		return nil, &genproblem.Problem{
 			Problem: genproblem.ProblemType_ServerError,
+			Message: &getAllUsersSessionTokensProblemMessage,
 		}
 	}
 	return refs, nil
