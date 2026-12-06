@@ -40,6 +40,7 @@ pipeline {
       environment {
         REGISTRY = "${env.GHCR_REGISTRY}"
         REPOSITORY = 'auth'
+        GO_MODULE = 'github.com/ds454/auth'
       }
       steps {
         container('buildkit') {
