@@ -31,7 +31,9 @@ func main() {
 	}
 
 	server := grpc.NewServer()
+
 	genauth.RegisterAuthServer(server, authServer)
+	genauth.RegisterInternalAuthServer(server, authServer)
 	authv3.RegisterAuthorizationServer(server, authServer)
 
 	if config.EnableReflection == 1 {
