@@ -122,6 +122,49 @@ func (s *AuthServer) LogoutSomewhere(ctx context.Context, req *genauth.LogoutSom
 	return &genauth.LogoutSomewhereResponse{}, nil
 }
 
+var logoutProblemMessage string = "Unable to logout. Try again later."
+
+func (s *AuthServer) Logout(ctx context.Context, req *genauth.LogoutRequest) (*genauth.LogoutResponse, error) {
+	log.Debug("Received Logout request")
+	sessionToken, err := sessionTokenFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	// Find the owner of this session so we can remove it from their set
+	uuid, err := s.Redis.HGet(ctx, sessionTokenPrefix+sessionToken, "uuid").Result()
+	if errors.Is(err, redis.Nil) {
+		// Session already expired or was deleted, nothing to do
+		return &genauth.LogoutResponse{}, nil
+	} else if err != nil {
+		log.Error("Problem getting session hash for logout:")
+		log.Error("%v", err)
+		return &genauth.LogoutResponse{
+			Problem: &genproblem.Problem{
+				Problem: genproblem.ProblemType_ServerError,
+				Message: &logoutProblemMessage,
+			},
+		}, nil
+	}
+
+	transaction := s.Redis.TxPipeline()
+	transaction.Del(ctx, sessionTokenPrefix+sessionToken)
+	transaction.SRem(ctx, userSessionsPrefix+uuid, sessionToken)
+	if _, err := transaction.Exec(ctx); err != nil {
+		log.Error("Problem logging out uuid %s:", uuid)
+		log.Error("%v", err)
+		return &genauth.LogoutResponse{
+			Problem: &genproblem.Problem{
+				Problem: genproblem.ProblemType_ServerError,
+				Message: &logoutProblemMessage,
+			},
+		}, nil
+	}
+
+	log.Debug("Logged out a session for uuid %s", uuid)
+	return &genauth.LogoutResponse{}, nil
+}
+
 func (s *AuthServer) GetActiveSessions(ctx context.Context, req *genauth.GetActiveSessionsRequest) (*genauth.GetActiveSessionsResponse, error) {
 	log.Debug("Received GetActiveSessions request")
 	uuid, err := uuidFromContext(ctx)
