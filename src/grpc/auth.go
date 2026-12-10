@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ds454/auth/src/config"
@@ -128,7 +129,11 @@ func (s *AuthServer) Logout(ctx context.Context, req *genauth.LogoutRequest) (*g
 	log.Debug("Received Logout request")
 	sessionToken, err := sessionTokenFromContext(ctx)
 	if err != nil {
-		return nil, err
+		return nil, status.Error(codes.Unauthenticated, "")
+	}
+
+	if strings.TrimSpace(sessionToken) == "" {
+		return nil, status.Error(codes.Unauthenticated, "")
 	}
 
 	// Find the owner of this session so we can remove it from their set
